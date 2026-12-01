@@ -10,7 +10,7 @@
 // que queda guardada como constancia de aceptacion en beneficiary.
 
 export const TERMS_VERSION = '1.2';
-export const PRIVACY_VERSION = '1.2';
+export const PRIVACY_VERSION = '1.3';
 
 export const TERMS_TEXT = `Puntos Club
 Términos y Condiciones de Uso — Beneficiarios
@@ -212,8 +212,8 @@ Salvedades incorporadas en V1.1
 
 export const PRIVACY_TEXT = `Puntos Club
 Política de Privacidad
-Versión 1.2
-Fecha de vigencia: 1 de noviembre de 2026
+Versión 1.3
+Fecha de vigencia: 1 de diciembre de 2026
 ## 1. Responsable del tratamiento
 Esta Política establece cómo ADAMANTIO SAS, CUIT 30-71680750-5, trata los datos personales de las personas que utilizan Puntos Club.
 Puntos Club es una plataforma tecnológica destinada a facilitar la relación entre organizaciones que administran programas de beneficios y las personas que participan de dichos programas.
@@ -329,6 +329,7 @@ Puntos Club se apoya en proveedores tecnológicos que tratan datos personales po
 - Expo: envío de notificaciones push y distribución de actualizaciones de la aplicación. Trata el identificador de notificaciones del dispositivo.
 - Google: cuando el Beneficiario utiliza el buscador de direcciones, el texto que escribe y la dirección que selecciona se consultan contra el servicio de Google para completar los datos de domicilio.
 Estos proveedores actúan como encargados del tratamiento y no disponen de los datos para finalidades propias.
+En el sitio web de Puntos Club (puntosclub.com.ar) se utiliza Google Tag Manager para cargar herramientas de medición y publicidad, como Google Analytics. Estas herramientas usan cookies o identificadores similares para registrar las páginas visitadas, datos técnicos del navegador y del dispositivo, la ubicación aproximada derivada de la dirección IP y si se envió el formulario de contacto, sin recibir su contenido. Sus proveedores pueden tratar esa información conforme a sus propias políticas de privacidad. Las cookies pueden bloquearse o eliminarse desde la configuración del navegador. La aplicación de Puntos Club no utiliza estas herramientas.
 ## 36. Futuros proveedores
 Puntos Club podrá incorporar proveedores tecnológicos u otros terceros cuando sean necesarios para prestar, mantener, proteger o mejorar sus servicios.
 Antes de incorporar un proveedor que trate datos personales se evaluarán información procesada, finalidad, ubicación, seguridad, condiciones contractuales, rol jurídico, transferencias internacionales y garantías.
