@@ -3,7 +3,7 @@
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { IoChevronForward } from 'react-icons/io5';
+import { createPortal } from 'react-dom';
 
 import ScreenHeader from '@/components/ScreenHeader';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,6 +20,10 @@ const ARGENTINA = { lat: -38.4, lng: -63.6 };
 
 type Pin = { key: string; org: Organization; lat: number; lng: number; place: string };
 
+// Pin de Material ("place") en violeta, como el pinColor de la app.
+const PIN_PATH =
+  'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z';
+
 // Un pin por sucursal con coordenadas de un club que Explorar muestra. La RPC
 // no trae calle a proposito: la bajada es departamento y provincia.
 function pinsFor(locations: OrgLocation[], orgs: Organization[]): Pin[] {
@@ -35,9 +39,22 @@ function pinsFor(locations: OrgLocation[], orgs: Organization[]): Pin[] {
 // ponytail: google.maps.Marker esta deprecado pero sin fecha de baja;
 // AdvancedMarkerElement pide un Map ID creado en Google Cloud.
 // Devuelve con que sacarlo: el listener y el pin se van juntos.
-function addPin(map: google.maps.Map, pin: Pin, onClick: () => void) {
-  const marker = new google.maps.Marker({ map, position: pin, title: pin.org.name });
-  const click = marker.addListener('click', onClick);
+function addPin(map: google.maps.Map, pin: Pin, onClick: (marker: google.maps.Marker) => void) {
+  const marker = new google.maps.Marker({
+    map,
+    position: pin,
+    title: pin.org.name,
+    icon: {
+      path: PIN_PATH,
+      fillColor: colors.violet,
+      fillOpacity: 1,
+      strokeColor: '#FFFFFF',
+      strokeWeight: 1,
+      scale: 1.8,
+      anchor: new google.maps.Point(12, 22),
+    },
+  });
+  const click = marker.addListener('click', () => onClick(marker));
   return () => {
     click.remove();
     marker.setMap(null);
@@ -55,7 +72,12 @@ export default function MapPage() {
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const [locations, setLocations] = useState<OrgLocation[] | null>(null);
-  const [selected, setSelected] = useState<Pin | null>(null);
+  const [selected, setSelected] = useState<{ pin: Pin; marker: google.maps.Marker } | null>(null);
+  // El globo es un InfoWindow (el callout de la app); su contenido lo pinta
+  // React con un portal sobre `el`. Se arma junto con el mapa.
+  const [bubble, setBubble] = useState<{ info: google.maps.InfoWindow; el: HTMLDivElement } | null>(
+    null,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -85,6 +107,8 @@ export default function MapPage() {
             clickableIcons: false,
           }),
         );
+        const el = document.createElement('div');
+        setBubble({ el, info: new google.maps.InfoWindow({ content: el, headerDisabled: true }) });
       } catch {
         // Key mal, adblocker o sin red.
         if (!cancelled) setFailed(true);
@@ -95,8 +119,41 @@ export default function MapPage() {
     };
   }, []);
 
-  // Pines + encuadre. Tocar un pin abre la tarjeta de abajo (en la app es el
-  // globo nativo del Marker).
+  // Punto azul solo si el permiso ya estaba dado ("Cerca de mí" lo pide):
+  // abrir el mapa no dispara el pedido del navegador. Igual que la app.
+  useEffect(() => {
+    if (!map) return;
+    let dot: google.maps.Marker | null = null;
+    let cancelled = false;
+    navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then(({ state }) => {
+        if (cancelled || state !== 'granted') return;
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+          if (cancelled) return;
+          dot = new google.maps.Marker({
+            map,
+            position: { lat: coords.latitude, lng: coords.longitude },
+            clickable: false,
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              fillColor: '#4285F4',
+              fillOpacity: 1,
+              strokeColor: '#FFFFFF',
+              strokeWeight: 2,
+              scale: 7,
+            },
+          });
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      dot?.setMap(null);
+    };
+  }, [map]);
+
+  // Pines + encuadre. Tocar un pin abre su globo; tocar el globo abre o une.
   useEffect(() => {
     if (!map || !locations) return;
     const pins = pinsFor(locations, allOrganizations);
@@ -104,11 +161,17 @@ export default function MapPage() {
     const bounds = new google.maps.LatLngBounds();
     const removers = pins.map((pin) => {
       bounds.extend(pin);
-      return addPin(map, pin, () => setSelected(pin));
+      return addPin(map, pin, (marker) => setSelected({ pin, marker }));
     });
     map.fitBounds(bounds, 60);
     return () => removers.forEach((remove) => remove());
   }, [map, locations, allOrganizations]);
+
+  useEffect(() => {
+    if (!map || !bubble || !selected) return;
+    bubble.info.open({ map, anchor: selected.marker });
+    return () => bubble.info.close();
+  }, [map, bubble, selected]);
 
   const memberIds = new Set(userOrganizations.map((org) => org.organization_id.toString()));
   const empty = locations !== null && pinsFor(locations, allOrganizations).length === 0;
@@ -141,26 +204,25 @@ export default function MapPage() {
             {notice}
           </p>
         ) : null}
-        {selected ? (
-          <button
-            type="button"
-            className="pressable absolute inset-x-4 bottom-6 mx-auto flex max-w-md items-center gap-3 rounded-2xl p-4 text-left shadow-lg"
-            style={{ backgroundColor: colors.card }}
-            onClick={() => open(selected.org)}
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15.5px] font-extrabold" style={{ color: colors.ink }}>
-                {selected.org.name}
-              </span>
-              <span className="block text-[13px]" style={{ color: colors.slate }}>
-                {memberIds.has(selected.org.id.toString())
-                  ? t('map.openClub', { place: selected.place })
-                  : t('map.joinClub', { place: selected.place })}
-              </span>
-            </span>
-            <IoChevronForward size={20} color={colors.violet} />
-          </button>
-        ) : null}
+        {bubble && selected
+          ? createPortal(
+              <button
+                type="button"
+                className="pressable block max-w-60 text-left"
+                onClick={() => open(selected.pin.org)}
+              >
+                <span className="block truncate text-[15px] font-extrabold" style={{ color: colors.ink }}>
+                  {selected.pin.org.name}
+                </span>
+                <span className="block text-[13px]" style={{ color: colors.slate }}>
+                  {memberIds.has(selected.pin.org.id.toString())
+                    ? t('map.openClub', { place: selected.pin.place })
+                    : t('map.joinClub', { place: selected.pin.place })}
+                </span>
+              </button>,
+              bubble.el,
+            )
+          : null}
       </div>
     </div>
   );

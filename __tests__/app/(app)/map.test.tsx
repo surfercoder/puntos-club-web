@@ -32,15 +32,23 @@ jest.mock('@googlemaps/js-api-loader', () => ({
 
 import MapPage from '@/app/(app)/map/page';
 
-// Google Maps de mentira: cada Marker guarda su handler de click.
-type FakeMarker = { opts: { title: string }; click: () => void; setMap: jest.Mock };
+// Google Maps de mentira: cada Marker guarda su handler de click y el
+// InfoWindow cuelga su contenido del body al abrirse.
+type FakeMarker = { opts: { title?: string; clickable?: boolean }; click: () => void; setMap: jest.Mock };
 let markers: FakeMarker[] = [];
 const fitBounds = jest.fn();
+const closeInfo = jest.fn();
 const installGoogle = () => {
   markers = [];
   (globalThis as unknown as { google: unknown }).google = {
     maps: {
       LatLngBounds: jest.fn(() => ({ extend: jest.fn() })),
+      Point: jest.fn(),
+      SymbolPath: { CIRCLE: 0 },
+      InfoWindow: jest.fn(({ content }: { content: HTMLElement }) => ({
+        open: () => document.body.append(content),
+        close: closeInfo,
+      })),
       Marker: jest.fn((opts: { title: string }) => {
         const marker: FakeMarker = { opts, click: () => {}, setMap: jest.fn() };
         Object.assign(marker, {
@@ -98,6 +106,7 @@ it('pone un pin por sucursal ubicada de un club listado y los encuadra', async (
   });
   const { unmount } = await show();
   expect(markers.map((m) => m.opts.title)).toEqual(['Cafe Lila', 'Panaderia Rosa']);
+  expect(markers[0].opts).toMatchObject({ icon: { fillColor: '#6627F5' } });
   expect(fitBounds).toHaveBeenCalled();
   unmount();
   expect(markers[0].setMap).toHaveBeenCalledWith(null);
@@ -118,6 +127,66 @@ it('el miembro va al club y el que no lo es confirma el alta', async () => {
   expect(screen.getByText(es('map.joinClub', { place: 'Mendoza' }))).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Panaderia Rosa/ }));
   await waitFor(() => expect(auth.joinOrganization).toHaveBeenCalledWith('4'));
+  expect(closeInfo).toHaveBeenCalled();
+});
+
+describe('punto azul de mi ubicacion', () => {
+  const query = jest.fn();
+  const getCurrentPosition = jest.fn();
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'permissions', { value: { query }, configurable: true });
+    Object.defineProperty(navigator, 'geolocation', {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+    getCurrentPosition.mockImplementation((ok: (p: unknown) => void) =>
+      ok({ coords: { latitude: -32.9, longitude: -68.8 } }),
+    );
+    rpc.mockReturnValue(new Promise(() => {}));
+  });
+  afterEach(() => {
+    delete (navigator as { permissions?: unknown }).permissions;
+  });
+  const dots = () => markers.filter((m) => m.opts.clickable === false);
+
+  it('aparece si el permiso ya estaba dado y se va al salir', async () => {
+    query.mockResolvedValue({ state: 'granted' });
+    const { unmount } = await show();
+    expect(dots()).toHaveLength(1);
+    unmount();
+    expect(dots()[0].setMap).toHaveBeenCalledWith(null);
+  });
+
+  it('no pide el permiso: sin él no hay punto', async () => {
+    query.mockResolvedValue({ state: 'prompt' });
+    await show();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(dots()).toHaveLength(0);
+  });
+
+  it('ignora la posicion que llega despues de salir y los errores del query', async () => {
+    let send!: () => void;
+    getCurrentPosition.mockImplementation((ok: (p: unknown) => void) => {
+      send = () => ok({ coords: { latitude: 0, longitude: 0 } });
+    });
+    query.mockResolvedValue({ state: 'granted' });
+    const { unmount } = await show();
+    unmount();
+    send();
+    expect(dots()).toHaveLength(0);
+
+    let grant!: () => void;
+    getCurrentPosition.mockClear();
+    query.mockReturnValue(new Promise((ok) => (grant = () => ok({ state: 'granted' }))));
+    const late = await show();
+    late.unmount();
+    await act(async () => grant());
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+
+    query.mockRejectedValue(new Error('no'));
+    await show();
+    expect(dots()).toHaveLength(0);
+  });
 });
 
 it('si el alta tira, avisa el error igual que un { error }', async () => {
