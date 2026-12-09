@@ -279,6 +279,15 @@ export const en: Record<keyof typeof es, string> = {
   'explore.helpTitle': "Can't find your organization?",
   'explore.helpBody': 'Ask the company or institution\nfor its QR code to join.',
 
+  // --- Map -----------------------------------------------------------------
+  'explore.openMap': 'See the clubs map',
+  'map.title': 'Clubs map',
+  'map.subtitle': 'Where to earn and redeem points',
+  'map.openClub': '{place} · Tap to see the club',
+  'map.joinClub': '{place} · Tap to join',
+  'map.empty': 'No clubs with a location yet.',
+  'map.unavailable': "We couldn't load the map.",
+
   'join.confirmTitle': 'Join {name}',
   'join.confirmBody': 'Do you want to join {name} and start earning points?',
   'join.action': 'Join',

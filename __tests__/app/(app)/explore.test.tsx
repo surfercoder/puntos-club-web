@@ -245,8 +245,12 @@ describe('escanear', () => {
     await userEvent.click(
       screen.getByRole('button', { name: es('explore.qrCardLabel') }),
     );
-    expect(router.push).toHaveBeenCalledTimes(2);
+    await userEvent.click(
+      screen.getByRole('button', { name: es('explore.openMap') }),
+    );
+    expect(router.push).toHaveBeenCalledTimes(3);
     expect(router.push).toHaveBeenCalledWith('/scan-organization');
+    expect(router.push).toHaveBeenCalledWith('/map');
   });
 });
 

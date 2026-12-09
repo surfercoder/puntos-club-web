@@ -1,4 +1,5 @@
 import { norm } from '@/lib/theme';
+import { supabase } from '@/lib/supabase/client';
 
 // Una fila por sucursal activa, de la RPC explore_org_locations.
 export type OrgLocation = {
@@ -82,4 +83,16 @@ export function nearestPlace(
     ...(best.country?.trim() ? { country: norm(best.country.trim()) } : {}),
     state: norm(best.state!.trim()),
   };
+}
+
+// Para Explorar y el mapa. Sin ubicaciones (RPC caida o ninguna sucursal
+// cargada) devuelve [] y la pantalla sigue sin filtro ni pines.
+export async function loadLocations(): Promise<OrgLocation[]> {
+  try {
+    const { data, error } = await supabase.rpc('explore_org_locations');
+    if (error || !data) return [];
+    return data as OrgLocation[];
+  } catch {
+    return [];
+  }
 }

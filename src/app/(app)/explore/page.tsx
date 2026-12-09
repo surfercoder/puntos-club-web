@@ -7,6 +7,7 @@ import {
   IoBulb,
   IoChevronForward,
   IoCloseCircle,
+  IoMapOutline,
   IoNavigate,
   IoQrCode,
   IoQrCodeOutline,
@@ -19,9 +20,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/contexts/I18nContext';
 import type { Translate } from '@/i18n';
-import { confirm } from '@/lib/confirm';
-import { errorMessage } from '@/lib/errors';
 import {
+  loadLocations,
   nearestPlace,
   orgIdsIn,
   pickPlace,
@@ -30,9 +30,8 @@ import {
   type PlaceFilter,
   type PlaceLevel,
 } from '@/lib/locations';
-import { joinPrompt } from '@/lib/join-prompt';
+import { confirmJoin } from '@/lib/join-prompt';
 import { notify } from '@/lib/notify';
-import { supabase } from '@/lib/supabase/client';
 import { colors, gradient, matches, norm } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type { Organization } from '@/types';
@@ -45,18 +44,6 @@ const HERO_BG =
   'radial-gradient(70% 90% at 88% 35%, #FDF1F7 0%, rgba(253,241,247,0) 65%),' +
   'linear-gradient(180deg, #ECE7F4 0%, #F5F1FC 28%, #F5F1FC 100%)';
 const HERO = { art: '/images/explore/clubi-lupa-v2.png', w: 261, h: 236 };
-
-// Sin ubicaciones (RPC caida o ninguna sucursal cargada) el filtro no se
-// muestra y la lista queda como antes.
-async function loadLocations(): Promise<OrgLocation[]> {
-  try {
-    const { data, error } = await supabase.rpc('explore_org_locations');
-    if (error || !data) return [];
-    return data as OrgLocation[];
-  } catch {
-    return [];
-  }
-}
 
 // getCurrentPosition con callbacks, envuelto para poder esperarlo.
 const currentPosition = () =>
@@ -231,27 +218,8 @@ export default function ExplorePage() {
     );
   })();
 
-  const handleJoinOrganization = async (org: Organization) => {
-    const prompt = joinPrompt(t, org.name, org.adults_only);
-    const ok = await confirm({
-      title: prompt.title,
-      message: prompt.body,
-      confirmText: prompt.action,
-      cancelText: prompt.cancel,
-    });
-    if (!ok) return;
-
-    setJoiningId(org.id);
-    const { error } = await joinOrganization(org.id);
-    setJoiningId(null);
-    if (error) {
-      notify.error(t('common.error'), { description: errorMessage(t, error) });
-    } else {
-      notify.success(t('join.successTitle'), {
-        description: t('join.successBody', { name: org.name }),
-      });
-    }
-  };
+  const handleJoinOrganization = (org: Organization) =>
+    confirmJoin(t, org, joinOrganization, (busy) => setJoiningId(busy ? org.id : null));
 
   const renderOrganizationItem = (item: Organization) => {
     const isMember = userOrgIds.has(item.id.toString());
@@ -339,14 +307,24 @@ export default function ExplorePage() {
       <ScreenHeader
         title={t('explore.title')}
         right={
-          <button
-            type="button"
-            className="pressable px-[18px] text-white"
-            aria-label={t('explore.scanQr')}
-            onClick={() => router.push('/scan-organization')}
-          >
-            <IoQrCodeOutline size={22} />
-          </button>
+          <>
+            <button
+              type="button"
+              className="pressable px-[18px] text-white"
+              aria-label={t('explore.openMap')}
+              onClick={() => router.push('/map')}
+            >
+              <IoMapOutline size={22} />
+            </button>
+            <button
+              type="button"
+              className="pressable px-[18px] text-white"
+              aria-label={t('explore.scanQr')}
+              onClick={() => router.push('/scan-organization')}
+            >
+              <IoQrCodeOutline size={22} />
+            </button>
+          </>
         }
       />
 

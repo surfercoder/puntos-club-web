@@ -283,6 +283,15 @@ export const es = {
   'explore.helpTitle': '¿No encontrás tu organización?',
   'explore.helpBody': 'Pedí el código QR a la empresa\no institución para unirte.',
 
+  // --- Mapa ----------------------------------------------------------------
+  'explore.openMap': 'Ver el mapa de clubes',
+  'map.title': 'Mapa de clubes',
+  'map.subtitle': 'Dónde sumar y canjear puntos',
+  'map.openClub': '{place} · Tocá para ver el club',
+  'map.joinClub': '{place} · Tocá para unirte',
+  'map.empty': 'Todavía no hay clubes con la ubicación cargada.',
+  'map.unavailable': 'No pudimos cargar el mapa.',
+
   'join.confirmTitle': 'Unirse a {name}',
   'join.confirmBody':
     '¿Querés unirte a {name} para empezar a acumular puntos?',
